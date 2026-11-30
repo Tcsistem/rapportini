@@ -327,6 +327,69 @@ textarea{resize:vertical;min-height:80px;line-height:1.5}
   .card{border:none;padding:0;margin:0}
   body{background:#fff}
 }
+
+/* ── NUOVA GRAFICA: colori TCS (rosso e grigio) e sezioni a tendina ── */
+:root{
+  --brand:#c8102e;--brand-d:#9e0d24;--brand-bg:#fdecee;
+  --ink:#24262b;--ink2:#3a3d44;
+  --c-dati:#c8102e;--c-dati-bg:#fdecee;
+  --c-mat:#c76a00;--c-mat-bg:#fff3e0;
+  --c-op:#1c6aa8;--c-op-bg:#e6f1fb;
+  --c-note:#5b6470;--c-note-bg:#eef0f3;
+}
+body{background:#eceef1}
+.header{background:var(--ink);border-bottom:4px solid var(--brand)}
+.header-brand{color:#fff}
+.header-brand span{color:#b9bcc4}
+.conn-pill{background:rgba(255,255,255,.1);border-color:rgba(255,255,255,.25);color:#e8e9ec}
+.nav{background:#fff;border-bottom:1px solid #d9dbe0}
+.nav-tab{color:#6b7078}
+.nav-tab.active{color:var(--brand);border-bottom-color:var(--brand)}
+.nav-badge{background:var(--brand-bg);color:var(--brand-d)}
+input:focus,select:focus,textarea:focus{border-color:var(--brand);box-shadow:0 0 0 3px rgba(200,16,46,.12)}
+.btn-primary{background:var(--brand);border-color:var(--brand);color:#fff}
+.btn-blue{background:var(--c-op-bg);color:var(--c-op);border-color:#b7d3ec}
+.btn-amber{background:var(--c-mat-bg);color:#8a4a00;border-color:#f1cf9d}
+
+/* sezioni a tendina */
+.acc{--ac:var(--c-dati);--ac-bg:var(--c-dati-bg);padding:0;overflow:hidden;border:1px solid #d9dbe0;border-left:6px solid var(--ac);margin-bottom:10px;scroll-margin-top:140px}
+.acc[data-acc=materiali]{--ac:var(--c-mat);--ac-bg:var(--c-mat-bg)}
+.acc[data-acc=operai]{--ac:var(--c-op);--ac-bg:var(--c-op-bg)}
+.acc[data-acc=note]{--ac:var(--c-note);--ac-bg:var(--c-note-bg)}
+.acc>.card-head{margin:0;border:0;padding:14px 14px;cursor:pointer;background:var(--ac-bg);
+  display:flex;align-items:center;gap:10px;text-transform:none;letter-spacing:0;user-select:none;-webkit-user-select:none}
+.acc .acc-num{flex:none;width:28px;height:28px;border-radius:50%;background:var(--ac);color:#fff;
+  display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:600}
+.acc .acc-title{font-size:16px;font-weight:600;color:var(--ink);white-space:nowrap}
+.acc .acc-sum{flex:1;min-width:0;text-align:right;font-size:13px;color:#5d626b;font-weight:500;
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.acc .acc-sum.warn{color:var(--brand-d);font-weight:600}
+.acc .acc-chev{flex:none;color:var(--ac);font-size:18px;transition:transform .2s;line-height:1}
+.acc.open .acc-chev{transform:rotate(180deg)}
+.acc .acc-body{display:none;padding:16px 14px 18px}
+.acc.open .acc-body{display:block}
+.acc.open>.card-head{border-bottom:1px solid rgba(0,0,0,.07)}
+.acc .tbl th{color:var(--ac)}
+.acc .tot-row strong{color:var(--ac)}
+.acc .tot-row{flex-wrap:wrap;gap:6px 14px;justify-content:space-between;font-size:14px}
+.acc .btn-icon{border-color:var(--ac);color:var(--ac)}
+.acc .btn-icon.rm{color:var(--red);border-color:var(--border2)}
+@media(min-width:768px){.acc>.card-head{cursor:default}.acc .acc-chev{display:none}}
+
+/* barra pulsanti sempre visibile in basso */
+.actionbar{position:sticky;bottom:0;z-index:50;display:grid;grid-template-columns:1fr 1fr 1.25fr;gap:8px;
+  margin:12px -4px 0;padding:10px 4px max(10px,env(safe-area-inset-bottom));
+  background:linear-gradient(to top,#eceef1 78%,rgba(236,238,241,0))}
+.actionbar .btn{padding:14px 6px;font-size:15px;text-align:center;line-height:1.15;border-radius:10px;width:100%}
+.actionbar .btn-primary{font-size:16px;box-shadow:0 3px 10px rgba(200,16,46,.3)}
+.reset-link{background:none;border:none;color:#7a7f88;text-decoration:underline;font-size:14px;padding:10px 0 0;cursor:pointer;font-family:var(--font)}
+@media(max-width:480px){
+  .main{padding:12px 10px}
+  .acc .acc-title{font-size:17px}
+  .actionbar .btn{font-size:15px;padding:15px 4px}
+  .actionbar .btn-primary{font-size:16px}
+  .acc .acc-body{padding:14px 12px 16px}
+}
 </style>
 </head>
 <body>
@@ -359,8 +422,9 @@ textarea{resize:vertical;min-height:80px;line-height:1.5}
 
 <!-- NUOVO -->
 <div id="tab-nuovo" class="section active">
-  <div class="card">
-    <div class="card-head">Dati generali</div>
+  <div class="card acc open" data-acc="dati">
+    <div class="card-head" onclick="accToggle(this)"><span class="acc-num">1</span><span class="acc-title">Dati generali</span><span class="acc-sum" id="sum-dati"></span><span class="acc-chev">&#9662;</span></div>
+    <div class="acc-body">
     <div class="grid">
       <div class="fg"><label>N. Rapportino</label>
         <input type="text" id="f-num" readonly style="background:var(--surface2);color:var(--text2);cursor:not-allowed"></div>
@@ -416,10 +480,12 @@ textarea{resize:vertical;min-height:80px;line-height:1.5}
       <div class="fg full"><label>Descrizione intervento</label>
         <textarea id="f-desc" placeholder="Descrivi l'intervento eseguito..."></textarea></div>
     </div>
+    </div>
   </div>
 
-  <div class="card">
-    <div class="card-head">Materiali utilizzati</div>
+  <div class="card acc" data-acc="materiali">
+    <div class="card-head" onclick="accToggle(this)"><span class="acc-num">2</span><span class="acc-title">Materiali</span><span class="acc-sum" id="sum-materiali"></span><span class="acc-chev">&#9662;</span></div>
+    <div class="acc-body">
     <table class="tbl"><thead><tr>
       <th class="tc-desc">Materiale</th><th class="tc-sm">Quantità</th>
       <th class="tc-sm">Unità</th><th class="tc-xs"></th>
@@ -438,10 +504,12 @@ textarea{resize:vertical;min-height:80px;line-height:1.5}
       <button class="btn-icon" onclick="addMat()" style="font-size:20px">+</button>
     </div>
     <div class="tot-row"><span>Righe: <strong id="mat-count">0</strong></span></div>
+    </div>
   </div>
 
-  <div class="card">
-    <div class="card-head">Operai e ore</div>
+  <div class="card acc" data-acc="operai">
+    <div class="card-head" onclick="accToggle(this)"><span class="acc-num">3</span><span class="acc-title">Operai e ore</span><span class="acc-sum" id="sum-operai"></span><span class="acc-chev">&#9662;</span></div>
+    <div class="acc-body">
     <table class="tbl" style="font-size:12px"><thead><tr>
       <th class="tc-desc">Operaio</th>
       <th class="tc-sm">Ord.</th>
@@ -473,17 +541,21 @@ textarea{resize:vertical;min-height:80px;line-height:1.5}
       <span>Fest: <strong id="tot-fest">0</strong>h</span>
       <span>Viag: <strong id="tot-viag">0</strong>h</span>
     </div>
+    </div>
   </div>
 
-  <div class="card">
-    <div class="card-head">Note</div>
-    <div class="fg"><textarea id="f-note" placeholder="Note per il cliente, raccomandazioni, prossimi interventi..."></textarea></div>
-    <div class="actions">
-      <button class="btn" onclick="resetForm()">Azzera</button>
-      <button class="btn" onclick="mostraAnteprima()">Firmare</button>
-      <button class="btn btn-blue" onclick="salvaLocale()">Salva bozza</button>
-      <button class="btn btn-primary" onclick="salvaESinc()">Salva e invia</button>
+  <div class="card acc" data-acc="note">
+    <div class="card-head" onclick="accToggle(this)"><span class="acc-num">4</span><span class="acc-title">Note</span><span class="acc-sum" id="sum-note"></span><span class="acc-chev">&#9662;</span></div>
+    <div class="acc-body">
+      <div class="fg"><textarea id="f-note" placeholder="Note per il cliente, raccomandazioni, prossimi interventi..."></textarea></div>
+      <div style="text-align:right"><button class="reset-link" onclick="resetForm()">Azzera il modulo</button></div>
     </div>
+  </div>
+
+  <div class="actionbar">
+    <button class="btn btn-amber" onclick="mostraAnteprima()">&#9998; Firmare</button>
+    <button class="btn btn-blue" onclick="salvaLocale()">Salva bozza</button>
+    <button class="btn btn-primary" onclick="salvaESinc()">Salva e invia</button>
   </div>
 </div>
 
@@ -1446,21 +1518,21 @@ function resetForm(){
   ['f-num','f-cliente','f-commessa','f-indirizzo','f-tecnico','f-desc','f-note'].forEach(function(id){var e=el(id);if(e)e.value=''});
   el('f-tipo').value='';el('f-stato').value='0';el('f-data').value='';
   materiali=[];operai=[];responsabileCorrente='';firmaCorrente={tecnico:null,cliente:null};
-  renderMat();renderOp();setToday();autoNum();window.scrollTo(0,0);
+  renderMat();renderOp();setToday();autoNum();if(window.accOpen)accOpen('dati');window.scrollTo(0,0);
 }
 function validaBase(){
-  if(!v('f-commessa')){showAlert('N. Commessa obbligatorio.','err');el('f-commessa').focus();return false}
-  if(!v('f-tecnico')){showAlert('Tecnico responsabile obbligatorio.','err');el('f-tecnico').focus();return false}
+  if(!v('f-commessa')){showAlert('N. Commessa obbligatorio.','err');accOpen('dati');el('f-commessa').focus();return false}
+  if(!v('f-tecnico')){showAlert('Tecnico responsabile obbligatorio.','err');accOpen('dati');el('f-tecnico').focus();return false}
   return true;
 }
 function valida(){
   if(!validaBase())return false;
-  if(!operai.length){showAlert('Aggiungi almeno un operaio.','err');return false}
+  if(!operai.length){showAlert('Aggiungi almeno un operaio.','err');accOpen('operai');return false}
   for(var i=0;i<operai.length;i++){
     var o=operai[i];
-    if(!o.nome||!o.nome.trim()){showAlert('Nome operaio obbligatorio.','err');return false}
+    if(!o.nome||!o.nome.trim()){showAlert('Nome operaio obbligatorio.','err');accOpen('operai');return false}
     var totOre=(o.oreLav||0)+(o.oreStr||0)+(o.oreSab||0)+(o.oreFest||0);
-    if(totOre<=0){showAlert('Inserire almeno un tipo di ore per '+o.nome+'.','err');return false}
+    if(totOre<=0){showAlert('Inserire almeno un tipo di ore per '+o.nome+'.','err');accOpen('operai');return false}
   }
   return true;
 }
@@ -2056,5 +2128,49 @@ function esportaCsv(r){
   </div>
 </div>
 
+
+<script>
+/* sezioni a tendina del modulo "Nuovo" */
+(function(){
+  var wide=window.matchMedia('(min-width:768px)');
+  function cards(){return Array.prototype.slice.call(document.querySelectorAll('#tab-nuovo .acc'))}
+  window.accOpen=function(nome){
+    cards().forEach(function(c){
+      var on=c.getAttribute('data-acc')===nome;
+      if(on)c.classList.add('open');else if(!wide.matches)c.classList.remove('open');
+    });
+  };
+  window.accToggle=function(head){
+    var c=head.parentNode;
+    if(wide.matches){return}
+    if(c.classList.contains('open')){c.classList.remove('open');return}
+    window.accOpen(c.getAttribute('data-acc'));
+    setTimeout(function(){try{c.scrollIntoView({block:'start',behavior:'smooth'})}catch(e){}},60);
+  };
+  function g(id){var e=document.getElementById(id);return e?(e.value||'').trim():''}
+  function set(id,txt,warn){var e=document.getElementById(id);if(!e)return;e.textContent=txt;e.className='acc-sum'+(warn?' warn':'')}
+  function somma(o){return (+o.oreLav||0)+(+o.oreStr||0)+(+o.oreSab||0)+(+o.oreFest||0)+(+o.oreViag||0)}
+  window.accRiepilogo=function(){
+    var cli=g('f-cliente'),com=g('f-commessa'),tec=g('f-tecnico');
+    if(!com||!tec){set('sum-dati',!com?'manca la commessa':'manca il tecnico',true)}
+    else set('sum-dati',[cli,com].filter(Boolean).join(' · '),false);
+    var m=(typeof materiali!=='undefined'&&materiali)?materiali.length:0;
+    set('sum-materiali',m?(m+(m===1?' riga':' righe')):'nessuno',false);
+    var o=(typeof operai!=='undefined'&&operai)?operai:[],h=0;o.forEach(function(x){h+=somma(x)});
+    h=Math.round(h*10)/10;
+    set('sum-operai',o.length?(o.length+(o.length===1?' operaio · ':' operai · ')+h+'h'):'da aggiungere',!o.length);
+    set('sum-note',g('f-note')?'compilate':'facoltative',false);
+  };
+  function init(){
+    if(!cards().length)return;
+    if(wide.matches)cards().forEach(function(c){c.classList.add('open')});
+    window.accRiepilogo();
+    document.getElementById('tab-nuovo').addEventListener('input',window.accRiepilogo);
+    document.getElementById('tab-nuovo').addEventListener('change',window.accRiepilogo);
+    setInterval(function(){var t=document.getElementById('tab-nuovo');if(t&&t.classList.contains('active'))window.accRiepilogo()},700);
+  }
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init);else init();
+})();
+</script>
 </body>
 </html>
