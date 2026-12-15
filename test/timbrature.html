@@ -188,8 +188,8 @@ function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return
 async function carica(){
   var dal=el('dal').value,al=el('al').value,op=el('op').value,mz=el('mz').value.trim().toUpperCase();
   var q='/rest/v1/timbrature?select=*&order=entrata.desc&limit=5000';
-  if(dal)q+='&entrata=gte.'+dal+'T00:00:00%2B01:00';
-  if(al){var d=new Date(al+'T00:00:00');d.setDate(d.getDate()+1);q+='&entrata=lt.'+d.toISOString().slice(0,10)+'T00:00:00%2B01:00'}
+  if(dal)q+='&entrata=gte.'+encodeURIComponent(new Date(dal+'T00:00:00').toISOString());
+  if(al){var d=new Date(al+'T00:00:00');d.setDate(d.getDate()+1);q+='&entrata=lt.'+encodeURIComponent(d.toISOString())}
   if(op)q+='&operaio=eq.'+encodeURIComponent(op);
   if(mz)q+='&mezzo=ilike.*'+encodeURIComponent(mz)+'*';
   try{righe=await sbApi(q)}catch(e){alert('Errore: '+e.message);return}
