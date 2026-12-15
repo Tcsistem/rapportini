@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Timbrature – TCS</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;background:#f3f4f6;color:#222}
+header{background:#24262b;color:#fff;padding:14px 20px;display:flex;justify-content:space-between;align-items:center;border-bottom:4px solid #c8102e}
+header h1{margin:0;font-size:18px} header a{color:#fff;text-decoration:none;font-size:13px;background:rgba(255,255,255,.14);padding:7px 12px;border-radius:8px}
+main{max-width:1100px;margin:0 auto;padding:16px}
+.bar{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end;background:#fff;padding:14px;border-radius:12px;box-shadow:0 1px 5px rgba(0,0,0,.08);margin-bottom:14px}
+.bar label{font-size:12px;font-weight:700;color:#555;display:block;margin-bottom:4px}
+.bar input,.bar select{padding:9px;border:1px solid #ccc;border-radius:8px;font-size:14px}
+button{padding:10px 16px;border:0;border-radius:8px;background:#c8102e;color:#fff;font-weight:700;cursor:pointer}
+button.sec{background:#24262b}
+table{width:100%;border-collapse:collapse;background:#fff;border-radius:12px;overflow:hidden;box-shadow:0 1px 5px rgba(0,0,0,.08);font-size:14px}
+th{background:#24262b;color:#fff;text-align:left;padding:10px;font-size:12px}
+td{padding:9px 10px;border-bottom:1px solid #eee}
+.warn{color:#b45309;font-weight:600}.live{color:#14692f;font-weight:600}
+h3{margin:18px 0 8px;font-size:15px}
+.tot{display:flex;flex-wrap:wrap;gap:8px}.tot span{background:#fff;padding:8px 12px;border-radius:8px;box-shadow:0 1px 4px rgba(0,0,0,.08);font-size:13px}
+#vuoto{padding:30px;text-align:center;color:#777;display:none}
+#ov{position:fixed;inset:0;background:rgba(0,0,0,.5);display:none;align-items:center;justify-content:center;z-index:50;padding:12px}
+#ov.on{display:flex}
+#box{background:#fff;border-radius:14px;padding:20px;width:min(420px,100%);max-height:94vh;overflow:auto}
+#box h3{margin:0 0 12px}#box label{font-size:12px;font-weight:700;color:#555;display:block;margin:10px 0 4px}
+#box input,#box select{width:100%;padding:10px;border:1px solid #ccc;border-radius:8px;font-size:15px}
+#box .rig{display:flex;gap:8px;margin-top:16px;flex-wrap:wrap}
+#box .rig button{flex:1}
+button.del{background:#fde8ea;color:#a30d24}button.mini{padding:5px 10px;font-size:12px;background:#e8eaee;color:#222}
+#err{color:#a30d24;font-size:13px;margin-top:8px;display:none}
+</style>
+</head>
+<body><div style="background:#f5a300;color:#000;text-align:center;font:700 12px sans-serif;padding:4px;position:sticky;top:0;z-index:99999">PAGINA DI TEST — usa il database vero</div>
+<header><h1>⏱ Timbrature</h1><a href="dashboard.html">← Dashboard</a></header>
+<main>
+  <div class="bar">
+    <div><label>Dal</label><input type="date" id="dal"></div>
+    <div><label>Al</label><input type="date" id="al"></div>
+    <div><label>Operaio</label><select id="op"><option value="">Tutti</option></select></div>
+    <div><label>Mezzo</label><input id="mz" placeholder="cerca..." style="text-transform:uppercase"></div>
+    <button onclick="carica()">Cerca</button>
+    <button class="sec" onclick="csv()">Esporta CSV</button>
+    <button class="sec" onclick="apri(null)" style="background:#1b8a3f">＋ Aggiungi</button>
+  </div>
+  <div class="tot" id="tot"></div>
+  <h3>Dettaglio</h3>
+  <table id="tab"><thead><tr><th>Data</th><th>Operaio</th><th>Mezzo</th><th>Entrata</th><th>Uscita</th><th>Ore</th><th>Note</th><th></th></tr></thead><tbody></tbody></table>
+  <div id="vuoto">Nessuna timbratura nel periodo.</div>
+</main>
+<div style="display:none"></div><div id="ov"><div id="box">
+  <h3 id="m-tit">Modifica timbratura</h3>
+  <label>Operaio</label><select id="m-op"></select>
+  <label>Mezzo</label><input id="m-mz" style="text-transform:uppercase">
+  <label>Entrata</label><input type="datetime-local" id="m-in">
+  <label>Uscita (vuota = ancora in servizio)</label><input type="datetime-local" id="m-out">
+  <div id="err"></div>
+  <div class="rig"><button onclick="salva()">Salva</button><button class="sec" onclick="chiudi()">Annulla</button><button class="del" id="m-del" onclick="elimina()">Elimina</button></div>
+</div></div>
+<script>
+const SB_URL = 'https://yidtynjmmxwzteylmhdw.supabase.co';     // es. https://abcdefgh.supabase.co
+const SB_KEY = 'sb_publishable_Xq9e_Fvz-iJTLJAQh7WV7A_Ghr2rvn4';      // chiave "anon" / "publishable" (è pubblica per progetto)
+const DASH_EMAIL = 'c.tecnico@tcs-impianti.it';   // utente creato in Supabase per la dashboard
+const APPS_SCRIPT_URL = SB_URL;                   // (compatibilità con le pagine del materiale)
+const TOKEN = '';
+const SCRIPT_URL = SB_URL;
+var sbSess = null;
+try { sbSess = JSON.parse(sessionStorage.getItem('sb_sess') || 'null'); } catch(e) {}
+function sbSalvaSess(s) { sbSess = s; try { if (s) sessionStorage.setItem('sb_sess', JSON.stringify(s)); else sessionStorage.removeItem('sb_sess'); } catch(e) {} }
+async function sbRaw(path, o) {
+  o = o || {};
+  var h = { 'apikey': SB_KEY, 'Content-Type': 'application/json' };
+  if (o.token) h['Authorization'] = 'Bearer ' + o.token;
+  else if (SB_KEY.indexOf('eyJ') === 0) h['Authorization'] = 'Bearer ' + SB_KEY;
+  for (var k in (o.headers || {})) h[k] = o.headers[k];
+  var res = await fetch(SB_URL + path, { method: o.method || 'GET', headers: h, signal: o.signal,
+    body: o.body !== undefined ? JSON.stringify(o.body) : undefined });
+  var txt = await res.text(), data = null;
+  try { data = txt ? JSON.parse(txt) : null; } catch(e) {}
+  if (!res.ok) {
+    var err = new Error((data && (data.message || data.msg || data.error_description || data.error)) || ('errore ' + res.status));
+    err.http = true; err.status = res.status; throw err;
+  }
+  return data;
+}
+async function sbToken() {
+  if (!sbSess) return null;
+  if (sbSess.expires_at - 60 > Date.now() / 1000) return sbSess.access_token;
+  try {
+    var d = await sbRaw('/auth/v1/token?grant_type=refresh_token', { method: 'POST', body: { refresh_token: sbSess.refresh_token } });
+    sbSalvaSess({ access_token: d.access_token, refresh_token: d.refresh_token, expires_at: d.expires_at || (Date.now() / 1000 + d.expires_in) });
+    return sbSess.access_token;
+  } catch(e) { if (e.http) sbSalvaSess(null); throw e; }
+}
+async function sbLogin(password) {
+  var d = await sbRaw('/auth/v1/token?grant_type=password', { method: 'POST', body: { email: DASH_EMAIL, password: password } });
+  sbSalvaSess({ access_token: d.access_token, refresh_token: d.refresh_token, expires_at: d.expires_at || (Date.now() / 1000 + d.expires_in) });
+}
+async function sbApi(path, o) { o = o || {}; o.token = await sbToken(); return sbRaw(path, o); }
+function sbRpc(nome, args, o) { o = o || {}; o.method = 'POST'; o.body = args || {}; return sbApi('/rest/v1/rpc/' + nome, o); }
+var sbCfg = null;
+async function sbConfig() {
+  if (sbCfg) return sbCfg;
+  var righe = await sbApi('/rest/v1/impostazioni?select=chiave,valore'), c = {};
+  righe.forEach(function(r) { c[r.chiave] = r.valore; });
+  sbCfg = { azienda: c.azienda || '', piva: c.piva || '', tel: c.tel || '', email: c.email || '', logo: c.logo || '' };
+  return sbCfg;
+}
+async function sbOperai() {
+  var righe = await sbApi('/rest/v1/operai?select=nome&order=pos.asc,id.asc');
+  return righe.map(function(r) { return r.nome; });
+}
+function sbRiga(x) {
+  return { fileId: String(x.id), numero: x.numero || '', data: x.data || '', cliente: x.cliente || '', commessa: String(x.commessa || ''),
+    tecnico: x.tecnico || '', tipo: x.tipo || '', stato: x.stato || '0',
+    totLav: Number(x.tot_lav) || 0, totStr: Number(x.tot_str) || 0, totSab: Number(x.tot_sab) || 0,
+    totFest: Number(x.tot_fest) || 0, totViag: Number(x.tot_viag) || 0, firmato: !!x.firmato };
+}
+function sbCsv(line) {   // CSV con separatore ; e campi tra virgolette
+  var res = [], cur = '', q = false;
+  for (var i = 0; i < line.length; i++) {
+    var ch = line[i];
+    if (ch === '"') q = !q; else if (ch === ';' && !q) { res.push(cur); cur = ''; } else cur += ch;
+  }
+  res.push(cur); return res;
+}
+// Protegge una pagina riservata: se non c'è il login chiede la password, poi avvia la pagina
+function sbProteggi(avvia) {
+  if (sbSess) { avvia(); return; }
+  var ov = document.createElement('div');
+  ov.style.cssText = 'position:fixed;inset:0;background:#f5f4f0;z-index:99999;display:flex;align-items:center;justify-content:center;font-family:sans-serif';
+  ov.innerHTML = '<div style="background:#fff;padding:28px;border-radius:12px;box-shadow:0 2px 12px rgba(0,0,0,.12);width:min(340px,90vw)"><h3 style="margin:0 0 14px">Accesso responsabile</h3>' +
+    '<input type="password" id="sb-pw" placeholder="Password" style="width:100%;padding:11px;font-size:16px;border:1px solid #ccc;border-radius:6px;box-sizing:border-box">' +
+    '<button id="sb-go" style="width:100%;margin-top:12px;padding:11px;font-size:15px;border:0;border-radius:6px;background:#1a1a18;color:#fff;cursor:pointer">Accedi</button>' +
+    '<div id="sb-er" style="color:#a22;font-size:13px;margin-top:10px;display:none"></div></div>';
+  document.body.appendChild(ov);
+  var pw = ov.querySelector('#sb-pw'), er = ov.querySelector('#sb-er');
+  async function vai() {
+    try { await sbLogin(pw.value); ov.remove(); avvia(); }
+    catch (e) { er.textContent = e.http ? 'Password non corretta.' : 'Connessione non riuscita. Riprova.'; er.style.display = 'block'; pw.value = ''; }
+  }
+  ov.querySelector('#sb-go').onclick = vai;
+  pw.addEventListener('keydown', function(e) { if (e.key === 'Enter') vai(); });
+  pw.focus();
+}
+
+
+var el=function(i){return document.getElementById(i)};
+var righe=[];
+var editId=null,delArm=false;
+function toLocal(iso){if(!iso)return '';var d=new Date(iso),p=function(n){return n<10?'0'+n:''+n};
+  return d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate())+'T'+p(d.getHours())+':'+p(d.getMinutes())}
+function apri(id){
+  var r=id?righe.filter(function(x){return x.id===id})[0]:null;editId=id;delArm=false;
+  el('m-tit').textContent=r?'Modifica timbratura':'Nuova timbratura';
+  el('m-op').value=r?r.operaio:'';el('m-mz').value=r?r.mezzo:'';el('m-in').value=toLocal(r?r.entrata:new Date().toISOString());
+  el('m-out').value=r?toLocal(r.uscita):'';el('m-del').style.display=r?'':'none';el('m-del').textContent='Elimina';
+  el('err').style.display='none';el('ov').classList.add('on');
+}
+function chiudi(){el('ov').classList.remove('on')}
+function errore(t){var e=el('err');e.textContent=t;e.style.display='block'}
+async function salva(){
+  var op=el('m-op').value,mz=el('m-mz').value.trim().toUpperCase(),i=el('m-in').value,o=el('m-out').value;
+  if(!op)return errore('Scegli l\'operaio.');if(!mz)return errore('Il mezzo è obbligatorio.');if(!i)return errore('Inserisci l\'entrata.');
+  var ein=new Date(i).toISOString(),eout=o?new Date(o).toISOString():null;
+  if(eout&&new Date(eout)<=new Date(ein))return errore('L\'uscita deve essere dopo l\'entrata.');
+  var body={operaio:op,mezzo:mz,entrata:ein,uscita:eout,anomalia:false};
+  try{
+    if(editId)await sbApi('/rest/v1/timbrature?id=eq.'+editId,{method:'PATCH',body:body,headers:{'Prefer':'return=minimal'}});
+    else await sbApi('/rest/v1/timbrature',{method:'POST',body:body,headers:{'Prefer':'return=minimal'}});
+    chiudi();carica();
+  }catch(e){errore('Errore: '+e.message)}
+}
+async function elimina(){
+  if(!delArm){delArm=true;el('m-del').textContent='Conferma eliminazione';return}
+  try{await sbApi('/rest/v1/timbrature?id=eq.'+editId,{method:'DELETE',headers:{'Prefer':'return=minimal'}});chiudi();carica()}
+  catch(e){errore('Errore: '+e.message)}
+}
+
+function d2(n){return n<10?'0'+n:''+n}
+function fData(iso){return new Date(iso).toLocaleDateString('it-IT',{timeZone:'Europe/Rome'})}
+function fOra(iso){return iso?new Date(iso).toLocaleTimeString('it-IT',{hour:'2-digit',minute:'2-digit',timeZone:'Europe/Rome'}):''}
+function ore(r){if(!r.uscita)return null;return (new Date(r.uscita)-new Date(r.entrata))/36e5}
+function fOre(h){if(h==null)return '';var m=Math.round(h*60);return Math.floor(m/60)+'h '+d2(m%60)+'m'}
+function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
+async function carica(){
+  var dal=el('dal').value,al=el('al').value,op=el('op').value,mz=el('mz').value.trim().toUpperCase();
+  var q='/rest/v1/timbrature?select=*&order=entrata.desc&limit=5000';
+  if(dal)q+='&entrata=gte.'+dal+'T00:00:00%2B01:00';
+  if(al){var d=new Date(al+'T00:00:00');d.setDate(d.getDate()+1);q+='&entrata=lt.'+d.toISOString().slice(0,10)+'T00:00:00%2B01:00'}
+  if(op)q+='&operaio=eq.'+encodeURIComponent(op);
+  if(mz)q+='&mezzo=ilike.*'+encodeURIComponent(mz)+'*';
+  try{righe=await sbApi(q)}catch(e){alert('Errore: '+e.message);return}
+  var tb=document.querySelector('#tab tbody'),tot={};
+  tb.innerHTML=righe.map(function(r){
+    var h=ore(r);if(h!=null)tot[r.operaio]=(tot[r.operaio]||0)+h;
+    var nota=r.anomalia?'<span class="warn">Uscita non timbrata</span>':(!r.uscita?'<span class="live">In servizio</span>':'');
+    return '<tr><td>'+fData(r.entrata)+'</td><td>'+esc(r.operaio)+'</td><td>'+esc(r.mezzo)+'</td><td>'+fOra(r.entrata)+'</td><td>'+fOra(r.uscita)+'</td><td>'+fOre(h)+'</td><td>'+nota+'</td><td><button class="mini" onclick="apri('+r.id+')">Modifica</button></td></tr>'}).join('');
+  el('vuoto').style.display=righe.length?'none':'block';
+  el('tot').innerHTML=Object.keys(tot).sort().map(function(k){return '<span><b>'+esc(k)+'</b>: '+fOre(tot[k])+'</span>'}).join('');
+}
+function csv(){
+  if(!righe.length){alert('Niente da esportare.');return}
+  var l=[sbCsvRiga(['Data','Operaio','Mezzo','Entrata','Uscita','Ore','Note'])];
+  righe.forEach(function(r){var h=ore(r);l.push(sbCsvRiga([fData(r.entrata),r.operaio,r.mezzo,fOra(r.entrata),fOra(r.uscita),h==null?'':h.toFixed(2).replace('.',','),r.anomalia?'Uscita non timbrata':(!r.uscita?'In servizio':'')]))});
+  var b=new Blob(['﻿'+l.join('\r\n')],{type:'text/csv;charset=utf-8'});var a=document.createElement('a');
+  a.href=URL.createObjectURL(b);a.download='timbrature.csv';a.click();
+}
+function sbCsvRiga(c){return c.map(function(x){return '"'+String(x==null?'':x).replace(/"/g,'""')+'"'}).join(';')}
+(function(){var t=new Date(),p=new Date(t.getFullYear(),t.getMonth(),1);
+  el('dal').value=p.toLocaleDateString('sv-SE');el('al').value=t.toLocaleDateString('sv-SE')})();
+sbProteggi(async function(){
+  try{var o=await sbApi('/rest/v1/operai?select=nome&order=pos.asc,id.asc');o.forEach(function(x){var e=document.createElement('option');e.value=e.textContent=x.nome;el('op').appendChild(e);var e2=e.cloneNode(true);el('m-op').appendChild(e2)});el('m-op').insertBefore(new Option('— scegli —',''),el('m-op').firstChild);el('m-op').value=''}catch(e){}
+  carica();
+});
+</script>
+</body>
+</html>
