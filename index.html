@@ -445,6 +445,10 @@ input:focus,select:focus,textarea:focus{border-color:var(--brand);box-shadow:0 0
           onfocus="apriTecOverlay()"
           style="text-transform:uppercase;cursor:pointer;background:var(--surface)">
         <div class="ac-list" id="tec-ac" style="display:none"></div></div>
+      <div class="fg"><label>Mezzo utilizzato <span style="color:var(--red)">*</span></label>
+        <input type="text" id="f-mezzo" list="mezzi-list" placeholder="es. Fiat Doblò – GH123AB" autocomplete="off"
+          oninput="this.value=this.value.toUpperCase()" style="text-transform:uppercase">
+        <datalist id="mezzi-list"></datalist></div>
       <div class="fg"><label>Tipo intervento</label>
         <select id="f-tipo">
           <option value="">Seleziona...</option>
@@ -918,7 +922,7 @@ async function sbGestisci(url, opts) {
     if (!rr.length) return { ok: false, error: 'Rapportino non trovato' };
     var x = rr[0], cf = await sbConfig();
     return { ok: true, rapportino: Object.assign({ id: x.client_id || String(x.id), numero: x.numero || '', data: x.data || '', cliente: x.cliente || '',
-      commessa: String(x.commessa || ''), indirizzo: x.indirizzo || '', tecnico: x.tecnico || '', tipo: x.tipo || '', stato: x.stato || '0',
+      commessa: String(x.commessa || ''), indirizzo: x.indirizzo || '', mezzo: x.mezzo || '', tecnico: x.tecnico || '', tipo: x.tipo || '', stato: x.stato || '0',
       descrizione: x.descrizione || '', note: x.note || '', totLav: Number(x.tot_lav) || 0, totStr: Number(x.tot_str) || 0, totSab: Number(x.tot_sab) || 0,
       totFest: Number(x.tot_fest) || 0, totViag: Number(x.tot_viag) || 0, materiali: x.materiali || [], operai: x.operai || [], firme: x.firme || {},
       firmato: !!x.firmato, syncedAt: x.synced_at || '', createdAt: x.created_at || '', driveFileId: String(x.id) }, cf) };
@@ -1506,7 +1510,7 @@ function getForm(){
   var driveFileId='';
   if(editId){var existing=rapportini.find(function(x){return x.id===editId});if(existing)driveFileId=existing.driveFileId||'';}
   return{id:editId||Date.now(),numero:v('f-num'),data:v('f-data'),
-    cliente:v('f-cliente'),commessa:v('f-commessa'),indirizzo:v('f-indirizzo'),
+    cliente:v('f-cliente'),commessa:v('f-commessa'),indirizzo:v('f-indirizzo'),mezzo:(v('f-mezzo')||'').toUpperCase().trim(),
     tecnico:(v('f-tecnico')||'').toUpperCase().trim(),tipo:v('f-tipo'),stato:v('f-stato'),
     descrizione:v('f-desc'),note:v('f-note'),
     materiali:materiali.slice(),operai:operai.slice(),totLav:totLav,totStr:totStr,totSab:totSab,totFest:totFest,totViag:totViag,
@@ -1515,7 +1519,7 @@ function getForm(){
 }
 function resetForm(){
   editId=null;
-  ['f-num','f-cliente','f-commessa','f-indirizzo','f-tecnico','f-desc','f-note'].forEach(function(id){var e=el(id);if(e)e.value=''});
+  ['f-num','f-cliente','f-commessa','f-indirizzo','f-mezzo','f-tecnico','f-desc','f-note'].forEach(function(id){var e=el(id);if(e)e.value=''});
   el('f-tipo').value='';el('f-stato').value='0';el('f-data').value='';
   materiali=[];operai=[];responsabileCorrente='';firmaCorrente={tecnico:null,cliente:null};
   renderMat();renderOp();setToday();autoNum();if(window.accOpen)accOpen('dati');window.scrollTo(0,0);
@@ -1523,6 +1527,8 @@ function resetForm(){
 function validaBase(){
   if(!v('f-commessa')){showAlert('N. Commessa obbligatorio.','err');accOpen('dati');el('f-commessa').focus();return false}
   if(!v('f-tecnico')){showAlert('Tecnico responsabile obbligatorio.','err');accOpen('dati');el('f-tecnico').focus();return false}
+  if(!(v('f-mezzo')||'').trim()){showAlert('Il mezzo utilizzato è obbligatorio.','err');accOpen('dati');el('f-mezzo').focus();return false}
+  ricordaMezzo(v('f-mezzo'));
   return true;
 }
 function valida(){
@@ -1611,7 +1617,7 @@ function caricaRap(id){
   editId=r.id;
   el('f-num').value=r.numero;el('f-data').value=r.data;
   el('f-cliente').value=r.cliente;el('f-commessa').value=r.commessa||'';
-  el('f-indirizzo').value=r.indirizzo;el('f-tecnico').value=r.tecnico||'';
+  el('f-indirizzo').value=r.indirizzo;el('f-mezzo').value=r.mezzo||'';el('f-tecnico').value=r.tecnico||'';
   el('f-tipo').value=r.tipo;el('f-stato').value=r.stato;
   el('f-desc').value=r.descrizione;el('f-note').value=r.note;
   materiali=(r.materiali||[]).map(function(m){return Object.assign({},m)});
@@ -1639,6 +1645,7 @@ function mostraAnteprima(){
     '<div class="pr-cell">N. Commessa<strong>'+esc(r.commessa||'—')+'</strong></div>'+
     '<div class="pr-cell">Indirizzo<strong>'+esc(r.indirizzo||'—')+'</strong></div>'+
     '<div class="pr-cell">Tecnico<strong>'+esc(r.tecnico||'—')+'</strong></div>'+
+    '<div class="pr-cell">Mezzo<strong>'+esc(r.mezzo||'—')+'</strong></div>'+
     '<div class="pr-cell">Tipo<strong>'+esc(r.tipo||'—')+'</strong></div>'+
     '<div class="pr-cell">Avanzamento<strong>'+(parseInt(r.stato)||0)+'%</strong></div>'+
     '</div>';
@@ -2150,9 +2157,21 @@ function esportaCsv(r){
   function g(id){var e=document.getElementById(id);return e?(e.value||'').trim():''}
   function set(id,txt,warn){var e=document.getElementById(id);if(!e)return;e.textContent=txt;e.className='acc-sum'+(warn?' warn':'')}
   function somma(o){return (+o.oreLav||0)+(+o.oreStr||0)+(+o.oreSab||0)+(+o.oreFest||0)+(+o.oreViag||0)}
+  var CH='rap_mezzi';
+  function leggiMezzi(){try{var a=JSON.parse(localStorage.getItem(CH)||'[]');return Array.isArray(a)?a:[]}catch(e){return []}}
+  window.ricordaMezzo=function(m){
+    m=String(m||'').toUpperCase().trim();if(!m)return;
+    try{var a=leggiMezzi().filter(function(x){return x!==m});a.unshift(m);localStorage.setItem(CH,JSON.stringify(a.slice(0,20)))}catch(e){}
+    window.riempiMezzi();
+  };
+  window.riempiMezzi=function(){
+    var dl=document.getElementById('mezzi-list');if(!dl)return;
+    dl.innerHTML=leggiMezzi().map(function(x){return '<option value="'+x.replace(/"/g,'&quot;')+'">'}).join('');
+  };
   window.accRiepilogo=function(){
     var cli=g('f-cliente'),com=g('f-commessa'),tec=g('f-tecnico');
-    if(!com||!tec){set('sum-dati',!com?'manca la commessa':'manca il tecnico',true)}
+    var mez=g('f-mezzo');
+    if(!com||!tec||!mez){set('sum-dati',!com?'manca la commessa':(!tec?'manca il tecnico':'manca il mezzo'),true)}
     else set('sum-dati',[cli,com].filter(Boolean).join(' · '),false);
     var m=(typeof materiali!=='undefined'&&materiali)?materiali.length:0;
     set('sum-materiali',m?(m+(m===1?' riga':' righe')):'nessuno',false);
@@ -2164,7 +2183,7 @@ function esportaCsv(r){
   function init(){
     if(!cards().length)return;
     if(wide.matches)cards().forEach(function(c){c.classList.add('open')});
-    window.accRiepilogo();
+    window.riempiMezzi();window.accRiepilogo();
     document.getElementById('tab-nuovo').addEventListener('input',window.accRiepilogo);
     document.getElementById('tab-nuovo').addEventListener('change',window.accRiepilogo);
     setInterval(function(){var t=document.getElementById('tab-nuovo');if(t&&t.classList.contains('active'))window.accRiepilogo()},700);

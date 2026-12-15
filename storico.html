@@ -352,7 +352,7 @@ async function sbGestisci(url, opts) {
     if (!rr.length) return { ok: false, error: 'Rapportino non trovato' };
     var x = rr[0], cf = await sbConfig();
     return { ok: true, rapportino: Object.assign({ id: x.client_id || String(x.id), numero: x.numero || '', data: x.data || '', cliente: x.cliente || '',
-      commessa: String(x.commessa || ''), indirizzo: x.indirizzo || '', tecnico: x.tecnico || '', tipo: x.tipo || '', stato: x.stato || '0',
+      commessa: String(x.commessa || ''), indirizzo: x.indirizzo || '', mezzo: x.mezzo || '', tecnico: x.tecnico || '', tipo: x.tipo || '', stato: x.stato || '0',
       descrizione: x.descrizione || '', note: x.note || '', totLav: Number(x.tot_lav) || 0, totStr: Number(x.tot_str) || 0, totSab: Number(x.tot_sab) || 0,
       totFest: Number(x.tot_fest) || 0, totViag: Number(x.tot_viag) || 0, materiali: x.materiali || [], operai: x.operai || [], firme: x.firme || {},
       firmato: !!x.firmato, syncedAt: x.synced_at || '', createdAt: x.created_at || '', driveFileId: String(x.id) }, cf) };
