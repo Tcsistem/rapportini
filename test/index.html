@@ -1518,7 +1518,7 @@ function getForm(){
     azienda:cfg.azienda,piva:cfg.piva,tel:cfg.tel,email:cfg.email,
     driveFileId:driveFileId,syncedNas:false,createdAt:new Date().toISOString()};
 }
-function resetForm(){
+function resetForm(){setTimeout(function(){window.prefillTimbratura&&window.prefillTimbratura()},50);
   editId=null;
   ['f-num','f-cliente','f-commessa','f-indirizzo','f-mezzo','f-tecnico','f-desc','f-note'].forEach(function(id){var e=el(id);if(e)e.value=''});
   el('f-tipo').value='';el('f-stato').value='0';el('f-data').value='';
@@ -2187,6 +2187,19 @@ function esportaCsv(r){
     window.riempiMezzi();
     try{var _o=JSON.parse(localStorage.getItem('rap_mezzo_oggi')||'null'),_t=new Date().toLocaleDateString('sv-SE',{timeZone:'Europe/Rome'});
         var _f=document.getElementById('f-mezzo');if(_o&&_o.d===_t&&_f&&!_f.value)_f.value=_o.m}catch(e){}
+    window.prefillTimbratura=async function(){
+      try{
+        var nm=localStorage.getItem('tim_nome');if(!nm||typeof editId!=='undefined'&&editId)return;
+        var t=await sbRpc('tim_oggi',{p_nome:nm});if(!t||(!t.commessa&&!t.mezzo))return;
+        var g=function(i){return document.getElementById(i)};
+        if(g('f-commessa')&&!g('f-commessa').value&&t.commessa)g('f-commessa').value=t.commessa;
+        if(g('f-cliente')&&!g('f-cliente').value&&t.cliente)g('f-cliente').value=t.cliente;
+        if(g('f-mezzo')&&!g('f-mezzo').value&&t.mezzo)g('f-mezzo').value=t.mezzo;
+        if(g('f-tecnico')&&!g('f-tecnico').value){g('f-tecnico').value=nomeUp(nm);impostaResponsabile(nm)}
+        window.accRiepilogo&&window.accRiepilogo();
+      }catch(e){}
+    };
+    window.prefillTimbratura();
     window.accRiepilogo();
     document.getElementById('tab-nuovo').addEventListener('input',window.accRiepilogo);
     document.getElementById('tab-nuovo').addEventListener('change',window.accRiepilogo);

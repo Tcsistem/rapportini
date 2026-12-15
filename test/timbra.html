@@ -34,6 +34,12 @@ select:focus,input:focus{outline:none;border-color:var(--brand)}
 .msg.err{background:#fde8ea;color:#a30d24;display:block}
 .hint{font-size:12px;color:#777;margin-top:6px}
 .lnk{display:block;text-align:center;padding:14px;background:#fff;border:2px solid var(--dark);color:var(--dark);border-radius:12px;text-decoration:none;font-weight:700}
+.res{border:2px solid #d5d8dd;border-radius:10px;margin-top:6px;max-height:220px;overflow:auto;display:none}
+.res div{padding:11px 12px;border-bottom:1px solid #eee;font-size:15px}.res div small{display:block;color:#777}
+.res div:active{background:#f3f4f6}
+.sel{background:#fff7e0;border:2px solid #f0b400;border-radius:10px;padding:10px 12px;margin-top:6px;display:none;font-size:15px}
+.sel small{display:block;color:#666}.sel a{float:right;color:var(--brand);font-size:13px;font-weight:700}
+.sp{margin-top:14px}
 </style>
 </head>
 <body><div style="background:#f5a300;color:#000;text-align:center;font:700 12px sans-serif;padding:4px;position:sticky;top:0;z-index:99999">PAGINA DI TEST — usa il database vero</div>
@@ -48,10 +54,18 @@ select:focus,input:focus{outline:none;border-color:var(--brand)}
     <div class="stato fuori" id="stato"><span class="dot"></span><div id="stato-t">Non in servizio</div></div>
 
     <div id="pre" style="margin-top:16px">
+      <label for="cerca">Commessa <span class="req">*</span></label>
+      <input id="cerca" placeholder="cerca per numero, cliente o descrizione" autocomplete="off" style="text-transform:none">
+      <div class="res" id="res"></div>
+      <div class="sel" id="sel"></div>
+      <div class="sp"></div>
       <label for="mezzo">Mezzo che stai usando <span class="req">*</span></label>
       <input id="mezzo" list="mezzi" placeholder="es. FIAT DOBLÒ GH123AB" autocomplete="off">
       <datalist id="mezzi"></datalist>
-      <div class="hint">Obbligatorio per poter timbrare l'entrata.</div>
+      <div class="sp"></div>
+      <label for="km">Km del furgone <span class="req">*</span></label>
+      <input id="km" type="number" inputmode="numeric" min="0" placeholder="es. 123456" style="text-transform:none">
+      <div class="hint">Commessa, mezzo e km sono obbligatori per timbrare l'entrata.</div>
       <button class="big in" id="b-in" style="margin-top:16px">ENTRATA</button>
     </div>
 
@@ -156,6 +170,25 @@ var el=function(i){return document.getElementById(i)};
 var NOME_KEY='tim_nome', MZ_KEY='rap_mezzi', OGGI_KEY='rap_mezzo_oggi';
 function oraIt(iso){return new Date(iso).toLocaleTimeString('it-IT',{hour:'2-digit',minute:'2-digit',timeZone:'Europe/Rome'})}
 function giornoOggi(){return new Date().toLocaleDateString('sv-SE',{timeZone:'Europe/Rome'})}
+function esc(x){return String(x==null?'':x).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
+var comm=null,tmr=null;
+function scegli(c){comm=c;el('res').style.display='none';el('cerca').value='';
+  el('sel').innerHTML='<a href="#" onclick="cambiaComm();return false">cambia</a><b>'+esc(c.etichetta)+'</b><small>'+esc(c.cliente||'')+'</small>';el('sel').style.display='block';el('cerca').style.display='none'}
+function cambiaComm(){comm=null;el('sel').style.display='none';el('cerca').style.display='block';el('cerca').focus()}
+async function cercaComm(){
+  var q=el('cerca').value.replace(/[,()*%]/g,' ').trim(),r=el('res');
+  if(q.length<2){r.style.display='none';return}
+  try{
+    var d=await sbRaw('/rest/v1/gb_servizi?select=numero,descrizione,cliente&or='+encodeURIComponent('(numero.ilike.*'+q+'*,descrizione.ilike.*'+q+'*,cliente.ilike.*'+q+'*)')+'&limit=25');
+    r.innerHTML='';
+    if(!d.length){r.innerHTML='<div>Nessuna commessa trovata</div>'}
+    d.forEach(function(x){var v=document.createElement('div');var et=x.descrizione||x.numero;
+      v.innerHTML=esc(et)+'<small>'+esc(x.cliente||'')+(x.numero&&x.descrizione?' · '+esc(x.numero):'')+'</small>';
+      v.onclick=function(){scegli({etichetta:et,cliente:x.cliente||''})};r.appendChild(v)});
+    r.style.display='block';
+  }catch(e){r.innerHTML='<div>Errore di ricerca</div>';r.style.display='block'}
+}
+el('cerca').addEventListener('input',function(){clearTimeout(tmr);tmr=setTimeout(cercaComm,300)});
 function msg(t,ok){var m=el('msg');m.textContent=t;m.className='msg '+(ok?'ok':'err')}
 function leggiLocali(){try{var a=JSON.parse(localStorage.getItem(MZ_KEY)||'[]');return Array.isArray(a)?a:[]}catch(e){return []}}
 function ricordaMezzo(m){
@@ -181,7 +214,7 @@ async function aggiorna(){
     var st=await sbRpc('tim_stato',{p_nome:n});
     var dentro=st&&st.id;
     el('stato').className='stato '+(dentro?'dentro':'fuori');
-    el('stato-t').innerHTML=dentro?('In servizio dalle '+oraIt(st.entrata)+'<small>Mezzo: '+String(st.mezzo).replace(/</g,'&lt;')+'</small>'):'Non in servizio';
+    el('stato-t').innerHTML=dentro?('In servizio dalle '+oraIt(st.entrata)+'<small>Commessa: '+esc(st.commessa||'—')+(st.cliente?' · '+esc(st.cliente):'')+'</small><small>Mezzo: '+esc(st.mezzo)+(st.km!=null?' · '+Number(st.km).toLocaleString('it-IT')+' km':'')+'</small>'):'Non in servizio';
     el('pre').style.display=dentro?'none':'block';el('post').style.display=dentro?'block':'none';
     if(!dentro){try{var o=JSON.parse(localStorage.getItem(OGGI_KEY)||'null');if(o&&o.d===giornoOggi()&&!el('mezzo').value)el('mezzo').value=o.m}catch(e){}}
   }catch(e){msg('Connessione non riuscita. Riprova.',false)}
@@ -189,11 +222,14 @@ async function aggiorna(){
 el('nome').onchange=aggiorna;
 el('b-in').onclick=async function(){
   var n=el('nome').value,m=el('mezzo').value.trim().toUpperCase();
+  var km=el('km').value.trim();
+  if(!comm){msg('Scegli la commessa prima di timbrare.',false);el('cerca').focus();return}
   if(!m){msg('Inserisci il mezzo prima di timbrare.',false);el('mezzo').focus();return}
+  if(km===''||isNaN(Number(km))||Number(km)<0){msg('Inserisci i km del furgone prima di timbrare.',false);el('km').focus();return}
   this.disabled=true;
   try{
-    var r=await sbRpc('tim_entra',{p_nome:n,p_mezzo:m});
-    if(r.ok){ricordaMezzo(m);msg('Entrata registrata ✓',true);caricaMezzi()}else msg(r.errore||'Errore',false);
+    var r=await sbRpc('tim_entra',{p_nome:n,p_mezzo:m,p_km:Math.round(Number(km)),p_commessa:comm.etichetta,p_cliente:comm.cliente});
+    if(r.ok){ricordaMezzo(m);el('km').value='';cambiaComm();msg('Entrata registrata ✓',true);caricaMezzi()}else msg(r.errore||'Errore',false);
   }catch(e){msg('Connessione non riuscita: entrata NON registrata. Riprova.',false)}
   this.disabled=false;aggiorna();
 };

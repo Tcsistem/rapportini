@@ -47,13 +47,16 @@ button.del{background:#fde8ea;color:#a30d24}button.mini{padding:5px 10px;font-si
   </div>
   <div class="tot" id="tot"></div>
   <h3>Dettaglio</h3>
-  <table id="tab"><thead><tr><th>Data</th><th>Operaio</th><th>Mezzo</th><th>Entrata</th><th>Uscita</th><th>Ore</th><th>Note</th><th></th></tr></thead><tbody></tbody></table>
+  <table id="tab"><thead><tr><th>Data</th><th>Operaio</th><th>Commessa</th><th>Mezzo</th><th>Km</th><th>Entrata</th><th>Uscita</th><th>Ore</th><th>Note</th><th></th></tr></thead><tbody></tbody></table>
   <div id="vuoto">Nessuna timbratura nel periodo.</div>
 </main>
 <div style="display:none"></div><div id="ov"><div id="box">
   <h3 id="m-tit">Modifica timbratura</h3>
   <label>Operaio</label><select id="m-op"></select>
+  <label>Commessa</label><input id="m-cm">
+  <label>Cliente</label><input id="m-cl">
   <label>Mezzo</label><input id="m-mz" style="text-transform:uppercase">
+  <label>Km all'entrata</label><input id="m-km" type="number" min="0">
   <label>Entrata</label><input type="datetime-local" id="m-in">
   <label>Uscita (vuota = ancora in servizio)</label><input type="datetime-local" id="m-out">
   <div id="err"></div>
@@ -155,7 +158,7 @@ function toLocal(iso){if(!iso)return '';var d=new Date(iso),p=function(n){return
 function apri(id){
   var r=id?righe.filter(function(x){return x.id===id})[0]:null;editId=id;delArm=false;
   el('m-tit').textContent=r?'Modifica timbratura':'Nuova timbratura';
-  el('m-op').value=r?r.operaio:'';el('m-mz').value=r?r.mezzo:'';el('m-in').value=toLocal(r?r.entrata:new Date().toISOString());
+  el('m-op').value=r?r.operaio:'';el('m-mz').value=r?r.mezzo:'';el('m-cm').value=r?(r.commessa||''):'';el('m-cl').value=r?(r.cliente||''):'';el('m-km').value=r&&r.km_entrata!=null?r.km_entrata:'';el('m-in').value=toLocal(r?r.entrata:new Date().toISOString());
   el('m-out').value=r?toLocal(r.uscita):'';el('m-del').style.display=r?'':'none';el('m-del').textContent='Elimina';
   el('err').style.display='none';el('ov').classList.add('on');
 }
@@ -166,7 +169,7 @@ async function salva(){
   if(!op)return errore('Scegli l\'operaio.');if(!mz)return errore('Il mezzo è obbligatorio.');if(!i)return errore('Inserisci l\'entrata.');
   var ein=new Date(i).toISOString(),eout=o?new Date(o).toISOString():null;
   if(eout&&new Date(eout)<=new Date(ein))return errore('L\'uscita deve essere dopo l\'entrata.');
-  var body={operaio:op,mezzo:mz,entrata:ein,uscita:eout,anomalia:false};
+  var kmv=el('m-km').value.trim();var body={commessa:el('m-cm').value.trim()||null,cliente:el('m-cl').value.trim()||null,km_entrata:kmv===''?null:Math.round(Number(kmv)),operaio:op,mezzo:mz,entrata:ein,uscita:eout,anomalia:false};
   try{
     if(editId)await sbApi('/rest/v1/timbrature?id=eq.'+editId,{method:'PATCH',body:body,headers:{'Prefer':'return=minimal'}});
     else await sbApi('/rest/v1/timbrature',{method:'POST',body:body,headers:{'Prefer':'return=minimal'}});
@@ -197,14 +200,14 @@ async function carica(){
   tb.innerHTML=righe.map(function(r){
     var h=ore(r);if(h!=null)tot[r.operaio]=(tot[r.operaio]||0)+h;
     var nota=r.anomalia?'<span class="warn">Uscita non timbrata</span>':(!r.uscita?'<span class="live">In servizio</span>':'');
-    return '<tr><td>'+fData(r.entrata)+'</td><td>'+esc(r.operaio)+'</td><td>'+esc(r.mezzo)+'</td><td>'+fOra(r.entrata)+'</td><td>'+fOra(r.uscita)+'</td><td>'+fOre(h)+'</td><td>'+nota+'</td><td><button class="mini" onclick="apri('+r.id+')">Modifica</button></td></tr>'}).join('');
+    return '<tr><td>'+fData(r.entrata)+'</td><td>'+esc(r.operaio)+'</td><td>'+esc(r.commessa)+(r.cliente?'<br><small style="color:#777">'+esc(r.cliente)+'</small>':'')+'</td><td>'+esc(r.mezzo)+'</td><td>'+(r.km_entrata!=null?Number(r.km_entrata).toLocaleString('it-IT'):'')+'</td><td>'+fOra(r.entrata)+'</td><td>'+fOra(r.uscita)+'</td><td>'+fOre(h)+'</td><td>'+nota+'</td><td><button class="mini" onclick="apri('+r.id+')">Modifica</button></td></tr>'}).join('');
   el('vuoto').style.display=righe.length?'none':'block';
   el('tot').innerHTML=Object.keys(tot).sort().map(function(k){return '<span><b>'+esc(k)+'</b>: '+fOre(tot[k])+'</span>'}).join('');
 }
 function csv(){
   if(!righe.length){alert('Niente da esportare.');return}
-  var l=[sbCsvRiga(['Data','Operaio','Mezzo','Entrata','Uscita','Ore','Note'])];
-  righe.forEach(function(r){var h=ore(r);l.push(sbCsvRiga([fData(r.entrata),r.operaio,r.mezzo,fOra(r.entrata),fOra(r.uscita),h==null?'':h.toFixed(2).replace('.',','),r.anomalia?'Uscita non timbrata':(!r.uscita?'In servizio':'')]))});
+  var l=[sbCsvRiga(['Data','Operaio','Commessa','Cliente','Mezzo','Km entrata','Entrata','Uscita','Ore','Note'])];
+  righe.forEach(function(r){var h=ore(r);l.push(sbCsvRiga([fData(r.entrata),r.operaio,r.commessa||'',r.cliente||'',r.mezzo,r.km_entrata==null?'':r.km_entrata,fOra(r.entrata),fOra(r.uscita),h==null?'':h.toFixed(2).replace('.',','),r.anomalia?'Uscita non timbrata':(!r.uscita?'In servizio':'')]))});
   var b=new Blob(['﻿'+l.join('\r\n')],{type:'text/csv;charset=utf-8'});var a=document.createElement('a');
   a.href=URL.createObjectURL(b);a.download='timbrature.csv';a.click();
 }
