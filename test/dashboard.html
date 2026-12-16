@@ -137,6 +137,7 @@ tr:last-child td{border-bottom:none}
       <span class="topbar-lbl" id="refresh-countdown" style="color:var(--text3)"></span>
       <button class="btn" style="padding:5px 12px;font-size:12px" onclick="caricaDati()">&#8635;</button>
       <button class="btn" style="padding:5px 12px;font-size:12px" onclick="apriGestioneOperai()">👷 Operai</button>
+      <button class="btn" style="padding:5px 12px;font-size:12px" onclick="apriGestioneMezzi()">🚐 Mezzi</button>
  <a href="timbrature.html" style="padding:5px 12px;font-size:12px;background:var(--text);color:#fff;border-radius:6px;text-decoration:none;font-weight:500">⏱ Timbrature</a>
       <a href="costi.html" style="padding:5px 12px;font-size:12px;background:var(--text);color:#fff;border-radius:6px;text-decoration:none;font-weight:500">💰 Costi</a>
     </div>
@@ -247,6 +248,29 @@ tr:last-child td{border-bottom:none}
     <div style="margin-top:16px;display:flex;justify-content:flex-end;gap:8px">
       <button class="btn" onclick="chiudiModifica()">Annulla</button>
       <button class="btn btn-accent" onclick="salvaModifica()">💾 Salva e aggiorna</button>
+    </div>
+  </div>
+</div>
+
+
+<!-- MODALE MEZZI -->
+<div class="operai-overlay" id="mezzi-overlay" onclick="if(event.target===this)chiudiGestioneMezzi()">
+  <div class="operai-modal">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:20px">
+      <div style="font-size:16px;font-weight:600">🚐 Gestione Mezzi</div>
+      <button class="btn" onclick="chiudiGestioneMezzi()">Chiudi</button>
+    </div>
+    <p style="font-size:13px;color:var(--text2);margin-bottom:16px">I mezzi inseriti qui compaiono nella tendina "Mezzo" del rapportino e della timbratura.</p>
+    <div style="display:flex;gap:8px;margin-bottom:16px">
+      <input type="text" id="nuovo-mezzo" placeholder="ES. FIAT DOBLÒ GH123AB"
+        style="flex:1;text-transform:uppercase"
+        oninput="this.value=this.value.toUpperCase()"
+        onkeydown="if(event.key==='Enter')aggiungiMezzo()">
+      <button class="btn btn-accent" onclick="aggiungiMezzo()">+ Aggiungi</button>
+    </div>
+    <div id="mezzi-lista"><div style="text-align:center;padding:20px;color:var(--text3)">Caricamento...</div></div>
+    <div style="margin-top:16px;display:flex;justify-content:flex-end">
+      <button class="btn btn-accent" onclick="salvaMezzi()">💾 Salva lista</button>
     </div>
   </div>
 </div>
@@ -594,6 +618,51 @@ async function reindex() {
   } catch(e) {
     showAlert('Errore: ' + e.message, 'err');
   }
+}
+
+
+// ── GESTIONE MEZZI ───────────────────────────────────────────────────
+var mezziLista = [];
+async function apriGestioneMezzi() {
+  document.getElementById('mezzi-overlay').classList.add('open');
+  document.body.style.overflow = 'hidden';
+  try {
+    var r = await sbApi('/rest/v1/mezzi?select=nome&order=pos.asc,id.asc');
+    mezziLista = r.map(function(x) { return x.nome; });
+    renderMezzi();
+  } catch(e) {
+    document.getElementById('mezzi-lista').innerHTML = '<div style="color:#c0392b;font-size:13px">Errore caricamento (hai eseguito 07_mezzi.sql?)</div>';
+  }
+}
+function chiudiGestioneMezzi() {
+  document.getElementById('mezzi-overlay').classList.remove('open');
+  document.body.style.overflow = '';
+}
+function renderMezzi() {
+  var w = document.getElementById('mezzi-lista');
+  if (!mezziLista.length) { w.innerHTML = '<div style="text-align:center;padding:20px;color:var(--text3);font-size:13px">Nessun mezzo inserito</div>'; return; }
+  w.innerHTML = mezziLista.map(function(nome, i) {
+    return '<div class="operaio-item"><span style="font-weight:500">' + esc(nome) + '</span>' +
+      '<button class="operaio-del" onclick="rimuoviMezzo(' + i + ')">✕</button></div>';
+  }).join('');
+}
+function aggiungiMezzo() {
+  var input = document.getElementById('nuovo-mezzo');
+  var nome = (input.value || '').trim().toUpperCase();
+  if (!nome) return;
+  if (mezziLista.includes(nome)) { alert('Mezzo già presente!'); return; }
+  mezziLista.push(nome); mezziLista.sort();
+  input.value = ''; renderMezzi(); input.focus();
+}
+function rimuoviMezzo(i) {
+  if (!confirm('Rimuovere "' + mezziLista[i] + '"?')) return;
+  mezziLista.splice(i, 1); renderMezzi();
+}
+async function salvaMezzi() {
+  try {
+    await sbRpc('rap_salva_mezzi', { nomi: mezziLista });
+    showAlert('\u2713 Elenco mezzi salvato!', 'ok');
+  } catch(e) { showAlert('Errore: ' + e.message, 'err'); }
 }
 
 // ── GESTIONE OPERAI ──────────────────────────────────────────────────

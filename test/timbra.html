@@ -60,8 +60,7 @@ select:focus,input:focus{outline:none;border-color:var(--brand)}
       <div class="sel" id="sel"></div>
       <div class="sp"></div>
       <label for="mezzo">Mezzo che stai usando <span class="req">*</span></label>
-      <input id="mezzo" list="mezzi" placeholder="es. FIAT DOBLÒ GH123AB" autocomplete="off">
-      <datalist id="mezzi"></datalist>
+      <select id="mezzo"><option value="">— scegli il mezzo —</option></select>
       <div class="sp"></div>
       <label for="km">Km del furgone <span class="req">*</span></label>
       <input id="km" type="number" inputmode="numeric" min="0" placeholder="es. 123456" style="text-transform:none">
@@ -200,11 +199,22 @@ async function caricaOperai(){
   var s=el('nome');r.forEach(function(o){var x=document.createElement('option');x.value=x.textContent=o.nome;s.appendChild(x)});
   var ult=localStorage.getItem(NOME_KEY);if(ult){s.value=ult;if(s.value)aggiorna()}
 }
+function riempiSelMezzi(sel,lista,vecchio){
+  var cur=vecchio!==undefined?vecchio:sel.value;sel.innerHTML='';
+  var o0=document.createElement('option');o0.value='';o0.textContent='— scegli il mezzo —';sel.appendChild(o0);
+  (lista||[]).forEach(function(n){var o=document.createElement('option');o.value=o.textContent=n;sel.appendChild(o)});
+  if(cur){impostaSel(sel,cur)}
+}
+function impostaSel(sel,v){v=String(v||'').toUpperCase().trim();if(!v){sel.value='';return}
+  var ok=[].some.call(sel.options,function(o){return o.value===v});
+  if(!ok){var o=document.createElement('option');o.value=o.textContent=v;sel.appendChild(o)}
+  sel.value=v}
 async function caricaMezzi(){
-  var vis={},lista=[];
-  leggiLocali().forEach(function(m){if(!vis[m]){vis[m]=1;lista.push(m)}});
-  try{var srv=await sbRpc('tim_mezzi',{});(srv||[]).forEach(function(m){if(!vis[m]){vis[m]=1;lista.push(m)}})}catch(e){}
-  el('mezzi').innerHTML=lista.map(function(m){return '<option value="'+m.replace(/"/g,'&quot;')+'">'}).join('');
+  var lista=[];
+  try{var r=await sbRaw('/rest/v1/mezzi?select=nome&order=pos.asc,id.asc');lista=r.map(function(x){return x.nome});localStorage.setItem('rap_mezzi_lista',JSON.stringify(lista))}
+  catch(e){try{lista=JSON.parse(localStorage.getItem('rap_mezzi_lista')||'[]')}catch(e2){}}
+  riempiSelMezzi(el('mezzo'),lista);
+  if(!lista.length)msg('Nessun mezzo in elenco: avvisa l\'ufficio.',false);
 }
 async function aggiorna(){
   var n=el('nome').value;el('msg').className='msg';
@@ -216,7 +226,7 @@ async function aggiorna(){
     el('stato').className='stato '+(dentro?'dentro':'fuori');
     el('stato-t').innerHTML=dentro?('In servizio dalle '+oraIt(st.entrata)+'<small>Commessa: '+esc(st.commessa||'—')+(st.cliente?' · '+esc(st.cliente):'')+'</small><small>Mezzo: '+esc(st.mezzo)+(st.km!=null?' · '+Number(st.km).toLocaleString('it-IT')+' km':'')+'</small>'):'Non in servizio';
     el('pre').style.display=dentro?'none':'block';el('post').style.display=dentro?'block':'none';
-    if(!dentro){try{var o=JSON.parse(localStorage.getItem(OGGI_KEY)||'null');if(o&&o.d===giornoOggi()&&!el('mezzo').value)el('mezzo').value=o.m}catch(e){}}
+    if(!dentro){try{var o=JSON.parse(localStorage.getItem(OGGI_KEY)||'null');if(o&&o.d===giornoOggi()&&!el('mezzo').value)impostaSel(el('mezzo'),o.m)}catch(e){}}
   }catch(e){msg('Connessione non riuscita. Riprova.',false)}
 }
 el('nome').onchange=aggiorna;

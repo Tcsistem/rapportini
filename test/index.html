@@ -447,9 +447,7 @@ input:focus,select:focus,textarea:focus{border-color:var(--brand);box-shadow:0 0
           style="text-transform:uppercase;cursor:pointer;background:var(--surface)">
         <div class="ac-list" id="tec-ac" style="display:none"></div></div>
       <div class="fg"><label>Mezzo utilizzato <span style="color:var(--red)">*</span></label>
-        <input type="text" id="f-mezzo" list="mezzi-list" placeholder="es. Fiat Doblò – GH123AB" autocomplete="off"
-          oninput="this.value=this.value.toUpperCase()" style="text-transform:uppercase">
-        <datalist id="mezzi-list"></datalist></div>
+        <select id="f-mezzo"><option value="">— scegli il mezzo —</option></select></div>
       <div class="fg"><label>Tipo intervento</label>
         <select id="f-tipo">
           <option value="">Seleziona...</option>
@@ -1618,7 +1616,7 @@ function caricaRap(id){
   editId=r.id;
   el('f-num').value=r.numero;el('f-data').value=r.data;
   el('f-cliente').value=r.cliente;el('f-commessa').value=r.commessa||'';
-  el('f-indirizzo').value=r.indirizzo;el('f-mezzo').value=r.mezzo||'';el('f-tecnico').value=r.tecnico||'';
+  el('f-indirizzo').value=r.indirizzo;window.setMezzo(r.mezzo||'');el('f-tecnico').value=r.tecnico||'';
   el('f-tipo').value=r.tipo;el('f-stato').value=r.stato;
   el('f-desc').value=r.descrizione;el('f-note').value=r.note;
   materiali=(r.materiali||[]).map(function(m){return Object.assign({},m)});
@@ -2165,9 +2163,24 @@ function esportaCsv(r){
     try{var a=leggiMezzi().filter(function(x){return x!==m});a.unshift(m);localStorage.setItem(CH,JSON.stringify(a.slice(0,20)))}catch(e){}
     window.riempiMezzi();
   };
-  window.riempiMezzi=function(){
-    var dl=document.getElementById('mezzi-list');if(!dl)return;
-    dl.innerHTML=leggiMezzi().map(function(x){return '<option value="'+x.replace(/"/g,'&quot;')+'">'}).join('');
+
+  function riempiSelMezzi(sel,lista,vecchio){
+    var cur=vecchio!==undefined?vecchio:sel.value;sel.innerHTML='';
+    var o0=document.createElement('option');o0.value='';o0.textContent='— scegli il mezzo —';sel.appendChild(o0);
+    (lista||[]).forEach(function(n){var o=document.createElement('option');o.value=o.textContent=n;sel.appendChild(o)});
+    if(cur){impostaSel(sel,cur)}
+  }
+  function impostaSel(sel,v){v=String(v||'').toUpperCase().trim();if(!v){sel.value='';return}
+    var ok=[].some.call(sel.options,function(o){return o.value===v});
+    if(!ok){var o=document.createElement('option');o.value=o.textContent=v;sel.appendChild(o)}
+    sel.value=v}
+  
+  window.setMezzo=function(v){var s=document.getElementById('f-mezzo');if(s)impostaSel(s,v)};
+  window.riempiMezzi=async function(){
+    var s=document.getElementById('f-mezzo');if(!s)return;var lista=null;
+    try{var r=await sbApi('/rest/v1/mezzi?select=nome&order=pos.asc,id.asc');lista=r.map(function(x){return x.nome});localStorage.setItem('rap_mezzi_lista',JSON.stringify(lista))}
+    catch(e){try{lista=JSON.parse(localStorage.getItem('rap_mezzi_lista')||'[]')}catch(e2){lista=[]}}
+    riempiSelMezzi(s,lista);
   };
   window.accRiepilogo=function(){
     var cli=g('f-cliente'),com=g('f-commessa'),tec=g('f-tecnico');
@@ -2186,7 +2199,7 @@ function esportaCsv(r){
     if(wide.matches)cards().forEach(function(c){c.classList.add('open')});
     window.riempiMezzi();
     try{var _o=JSON.parse(localStorage.getItem('rap_mezzo_oggi')||'null'),_t=new Date().toLocaleDateString('sv-SE',{timeZone:'Europe/Rome'});
-        var _f=document.getElementById('f-mezzo');if(_o&&_o.d===_t&&_f&&!_f.value)_f.value=_o.m}catch(e){}
+        var _f=document.getElementById('f-mezzo');if(_o&&_o.d===_t&&_f&&!_f.value)window.setMezzo(_o.m)}catch(e){}
     window.prefillTimbratura=async function(){
       try{
         var nm=localStorage.getItem('tim_nome');if(!nm||typeof editId!=='undefined'&&editId)return;
@@ -2194,7 +2207,7 @@ function esportaCsv(r){
         var g=function(i){return document.getElementById(i)};
         if(g('f-commessa')&&!g('f-commessa').value&&t.commessa)g('f-commessa').value=t.commessa;
         if(g('f-cliente')&&!g('f-cliente').value&&t.cliente)g('f-cliente').value=t.cliente;
-        if(g('f-mezzo')&&!g('f-mezzo').value&&t.mezzo)g('f-mezzo').value=t.mezzo;
+        if(g('f-mezzo')&&!g('f-mezzo').value&&t.mezzo)window.setMezzo(t.mezzo);
         if(g('f-tecnico')&&!g('f-tecnico').value){g('f-tecnico').value=nomeUp(nm);impostaResponsabile(nm)}
         window.accRiepilogo&&window.accRiepilogo();
       }catch(e){}
