@@ -25,7 +25,7 @@ p{font-size:13px;color:#6b6a62;margin:0 0 20px;line-height:1.5}
 <body>
 <div class="box">
   <h1>📥 Importa Servizi da GeoBadge</h1>
-  <p>Esporta il file CSV dei servizi da GeoBadge e caricalo qui per aggiornare l'elenco commesse/clienti usato nell'app rapportini.</p>
+  <p>Esporta il file CSV dei servizi da GeoBadge e caricalo qui: vengono aggiunte solo le commesse nuove. Quelle già presenti non vengono modificate né cancellate.</p>
 
   <div class="drop" id="drop" onclick="document.getElementById('file').click()">
     <div class="drop-label">📄 Clicca o trascina qui il file CSV</div>
@@ -284,7 +284,7 @@ async function importa(){
     var d = await res.json();
     if(d.ok){
       msg.className = 'msg ok';
-      msg.textContent = '✓ Importati ' + d.count + ' servizi con successo!';
+      msg.textContent = (d.count ? '✓ Aggiunti ' + d.count + ' servizi nuovi. Quelli già presenti non sono stati modificati.' : '✓ Nessun servizio nuovo: l\'elenco era già aggiornato.');
     } else {
       msg.className = 'msg err';
       msg.textContent = 'Errore: ' + (d.error || 'sconosciuto');
