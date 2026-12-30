@@ -2222,5 +2222,70 @@ function esportaCsv(r){
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init);else init();
 })();
 </script>
+<!-- ═══ Cronoprogramma: avviso nuove assegnazioni ═══ -->
+<script>
+(function(){
+  var KN='crono_nome';
+  function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
+  function nome(){try{return localStorage.getItem(KN)||localStorage.getItem('tim_nome')||''}catch(e){return ''}}
+  function chiudi(){var o=document.getElementById('crono-ov');if(o)o.remove()}
+  function overlay(html){
+    chiudi();
+    var o=document.createElement('div');o.id='crono-ov';
+    o.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:99999;display:flex;align-items:center;justify-content:center;padding:16px;font-family:inherit';
+    o.innerHTML='<div style="background:#fff;color:#1c1b18;border-radius:14px;max-width:440px;width:100%;max-height:85vh;overflow:auto;padding:18px 18px 14px;box-shadow:0 10px 40px rgba(0,0,0,.35)">'+html+'</div>';
+    document.body.appendChild(o);return o;
+  }
+  function giorno(d){var x=new Date(d+'T12:00:00');return x.toLocaleDateString('it-IT',{weekday:'long',day:'numeric',month:'long'})}
+  function btn(id,txt,primary){return '<button id="'+id+'" style="padding:9px 14px;border-radius:9px;border:'+(primary?'none':'1px solid #ccc')+';background:'+(primary?'#0f766e':'#fff')+';color:'+(primary?'#fff':'#333')+';font-size:14px;font-weight:600;cursor:pointer">'+txt+'</button>'}
+
+  async function chiediNome(){
+    var lista=[];try{lista=await sbOperai()}catch(e){return}
+    if(!lista.length)return;
+    var opt='<option value="">— scegli il tuo nome —</option>'+lista.map(function(n){return '<option value="'+esc(n)+'">'+esc(n)+'</option>'}).join('');
+    var o=overlay('<div style="font-size:17px;font-weight:700;margin-bottom:6px">📅 Cronoprogramma</div>'+
+      '<div style="font-size:14px;color:#555;margin-bottom:12px">Chi sei? Così ti avviso quando vieni assegnato a un cantiere. Lo chiedo una sola volta.</div>'+
+      '<select id="crono-sel" style="width:100%;padding:10px;font-size:15px;border:1px solid #ccc;border-radius:9px;margin-bottom:14px">'+opt+'</select>'+
+      '<div style="display:flex;gap:8px;justify-content:flex-end">'+btn('crono-no','Non ora')+btn('crono-ok','Conferma',true)+'</div>');
+    document.getElementById('crono-no').onclick=chiudi;
+    document.getElementById('crono-ok').onclick=function(){
+      var v=document.getElementById('crono-sel').value;if(!v)return;
+      try{localStorage.setItem(KN,v)}catch(e){}
+      chiudi();controlla();
+    };
+  }
+
+  async function controlla(){
+    var nm=nome();
+    if(!nm){ if(!sessionStorage.getItem('crono_chiesto')){try{sessionStorage.setItem('crono_chiesto','1')}catch(e){} chiediNome();} return; }
+    var n;try{n=await sbRpc('cr_notifiche',{p_nome:nm})}catch(e){return}
+    if(!n||!n.length||document.getElementById('crono-ov'))return;
+    var righe=n.map(function(x){
+      return '<div style="border:1px solid #e3e1da;border-radius:10px;padding:10px 12px;margin-bottom:8px;background:#fafaf7">'+
+        '<div style="font-size:12px;font-weight:700;color:#0f766e;text-transform:capitalize">'+esc(giorno(x.data))+'</div>'+
+        '<div style="font-size:15px;font-weight:700;margin-top:2px">'+esc(x.cantiere)+'</div>'+
+        (x.commessa?'<div style="font-size:14px;font-weight:700;color:#3730a3;margin-top:2px">Commessa '+esc(x.commessa)+'</div>':'')+
+        (x.attivita?'<div style="font-size:13px;color:#555;margin-top:2px">'+esc(x.attivita)+'</div>':'')+
+        (x.mezzo?'<div style="font-size:13px;margin-top:3px">🚐 '+esc(x.mezzo)+'</div>':'')+
+        (x.responsabile?'<div style="font-size:13px;margin-top:3px">👤 Responsabile: <b>'+esc(x.responsabile)+'</b></div>':'')+
+        (x.colleghi&&x.colleghi.length?'<div style="font-size:13px;margin-top:3px">👥 Con te: '+esc(x.colleghi.join(', '))+'</div>':'')+
+      '</div>';
+    }).join('');
+    overlay('<div style="font-size:17px;font-weight:700;margin-bottom:2px">📅 Nuova assegnazione</div>'+
+      '<div style="font-size:13px;color:#666;margin-bottom:10px">Ciao '+esc(nm.split(' ')[0])+', sei stato inserito nel cronoprogramma:</div>'+righe+
+      '<div style="display:flex;gap:8px;justify-content:space-between;align-items:center;margin-top:10px">'+
+      '<a id="crono-cambia" href="#" style="font-size:12px;color:#888">Non sei '+esc(nm)+'?</a>'+btn('crono-letto','Ho letto',true)+'</div>');
+    document.getElementById('crono-letto').onclick=async function(){
+      try{await sbRpc('cr_notifiche_lette',{p_ids:n.map(function(x){return x.id})})}catch(e){}
+      chiudi();
+    };
+    document.getElementById('crono-cambia').onclick=function(e){e.preventDefault();try{localStorage.removeItem(KN)}catch(x){} chiudi();chiediNome();};
+  }
+
+  function avvia(){setTimeout(function(){try{controlla()}catch(e){}},1500)}
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',avvia);else avvia();
+  document.addEventListener('visibilitychange',function(){if(!document.hidden)try{controlla()}catch(e){}});
+})();
+</script>
 </body>
 </html>
