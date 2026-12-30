@@ -2255,9 +2255,64 @@ function esportaCsv(r){
     };
   }
 
+  // ── Notifiche push (avvisi anche ad app chiusa) ──
+  var VAPID='BAPtxZoTCk5I1qU_1PzCo-PjxKi1lNEh2rDlsx5eq4tODV__WkR6dPwM_9pXURzVkLUFfUdOqAqTH3F62fPg1MM';
+  function b64u(s){var p='='.repeat((4-s.length%4)%4),b=(s+p).replace(/-/g,'+').replace(/_/g,'/'),r=atob(b),o=new Uint8Array(r.length);for(var i=0;i<r.length;i++)o[i]=r.charCodeAt(i);return o}
+  function pushOk(){return 'serviceWorker' in navigator&&'PushManager' in window&&'Notification' in window}
+  function isIOS(){return /iphone|ipad|ipod/i.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1)}
+  function standalone(){return (window.matchMedia&&window.matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true}
+  async function pushIscrivi(nm){
+    var reg=await navigator.serviceWorker.register('sw.js');
+    await navigator.serviceWorker.ready;
+    var sub=await reg.pushManager.getSubscription();
+    if(!sub)sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:b64u(VAPID)});
+    var ok=await sbRpc('cr_push_salva',{p_nome:nm,p_sub:sub.toJSON()});
+    if(ok){try{localStorage.setItem('crono_push',nm)}catch(e){}}
+    return ok;
+  }
+  function togliBanner(){var b=document.getElementById('crono-push-bar');if(b)b.remove()}
+  function banner(html,azione){
+    togliBanner();
+    var b=document.createElement('div');b.id='crono-push-bar';
+    b.style.cssText='position:fixed;left:10px;right:10px;bottom:10px;z-index:99998;background:#0f766e;color:#fff;border-radius:12px;padding:12px 14px;font-size:14px;box-shadow:0 6px 24px rgba(0,0,0,.3);display:flex;gap:10px;align-items:center';
+    b.innerHTML='<div style="flex:1;line-height:1.35">'+html+'</div>'+(azione?'<button id="crono-push-si" style="background:#fff;color:#0f766e;border:none;border-radius:8px;padding:8px 12px;font-weight:700;font-size:14px;cursor:pointer">Attiva</button>':'')+
+      '<button id="crono-push-no" aria-label="Chiudi" style="background:transparent;color:#fff;border:none;font-size:20px;cursor:pointer;padding:0 4px">×</button>';
+    document.body.appendChild(b);
+    document.getElementById('crono-push-no').onclick=function(){try{localStorage.setItem('crono_push_no',String(Date.now()))}catch(e){} togliBanner()};
+    if(azione)document.getElementById('crono-push-si').onclick=azione;
+  }
+  async function pushControlla(nm){
+    try{
+      if(!nm)return;
+      var no=+(localStorage.getItem('crono_push_no')||0);
+      if(isIOS()&&!standalone()){
+        if(Date.now()-no>3*864e5)banner('🔔 Per ricevere gli avvisi anche ad app chiusa: tocca <b>Condividi</b> e poi <b>Aggiungi a Home</b>, poi apri l\u2019app dall\u2019icona e attiva gli avvisi.');
+        return;
+      }
+      if(!pushOk())return;
+      if(Notification.permission==='denied')return;
+      if(Notification.permission==='granted'){ // già autorizzato: tieni aggiornata l'iscrizione in silenzio
+        if(!sessionStorage.getItem('crono_push_ok')||localStorage.getItem('crono_push')!==nm){try{await pushIscrivi(nm);sessionStorage.setItem('crono_push_ok','1')}catch(e){}}
+        return;
+      }
+      if(Date.now()-no<3*864e5)return;
+      banner('🔔 Ricevi gli avvisi del cronoprogramma sul telefono anche ad app chiusa.',async function(){
+        try{
+          var p=await Notification.requestPermission();
+          if(p!=='granted'){togliBanner();return}
+          var ok=await pushIscrivi(nm);
+          togliBanner();
+          if(ok)banner('✅ Avvisi attivati. Riceverai una notifica quando vieni assegnato a un cantiere.');
+          setTimeout(togliBanner,4500);
+        }catch(e){togliBanner()}
+      });
+    }catch(e){}
+  }
+
   async function controlla(){
     var nm=nome();
     if(!nm){ if(!sessionStorage.getItem('crono_chiesto')){try{sessionStorage.setItem('crono_chiesto','1')}catch(e){} chiediNome();} return; }
+    pushControlla(nm);
     var n;try{n=await sbRpc('cr_notifiche',{p_nome:nm})}catch(e){return}
     if(!n||!n.length||document.getElementById('crono-ov'))return;
     var righe=n.map(function(x){
